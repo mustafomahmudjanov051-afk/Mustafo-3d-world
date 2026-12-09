@@ -1,0 +1,239 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D WORLD MAP PRO</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+ margin: 0;
+ background: #020713;
+ color: white;
+ font-family: Arial;
+}
+
+header {
+ position: absolute;
+ z-index: 1000;
+ top: 20px;
+ left: 25px;
+ pointer-events: none;
+}
+
+h1 {
+ color: #20aaff;
+ letter-spacing: 4px;
+ margin: 0;
+}
+
+#globe, #map {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+}
+
+#map { display: none; }
+
+.panel {
+ position: absolute;
+ z-index: 1001;
+ top: 100px;
+ left: 20px;
+ width: 245px;
+ padding: 18px;
+ background: #071a2bea;
+ border: 1px solid #087fbd;
+ border-radius: 13px;
+}
+
+input, button {
+ width: 100%;
+ padding: 12px;
+ margin-top: 10px;
+ border-radius: 7px;
+}
+
+input {
+ background: #102c46;
+ border: 1px solid #2875a8;
+ color: white;
+}
+
+button {
+ background: #087ed0;
+ border: none;
+ color: white;
+ cursor: pointer;
+ font-weight: bold;
+}
+
+button:hover { background: #12aaff; }
+
+.info {
+ position: absolute;
+ z-index: 1001;
+ bottom: 20px;
+ left: 20px;
+ color: #8bbce0;
+ font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🌍 3D WORLD</h1>
+<p>GLOBAL EXPLORER PRO</p>
+</header>
+
+<div class="panel">
+<h3>WORLD EXPLORER</h3>
+
+<input id="search" placeholder="Search city or country">
+
+<button onclick="findPlace()">🔎 SEARCH</button>
+<button onclick="showGlobe()">🌍 3D EARTH</button>
+<button onclick="showStreets()">🗺️ STREET MAP</button>
+<button onclick="showSatellite()">🛰️ SATELLITE</button>
+<button onclick="goHome()">⌂ RESET VIEW</button>
+
+<p style="font-size:12px;color:#8bbce0">
+Explore the whole planet.
+</p>
+</div>
+
+<div id="globe"></div>
+<div id="map"></div>
+
+<div class="info">3D WORLD MAP PRO • OPEN MAP DATA</div>
+
+<script src="https://unpkg.com/globe.gl"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+const globe = Globe()(
+ document.getElementById('globe')
+)
+.globeImageUrl(
+ 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg'
+)
+.bumpImageUrl(
+ 'https://unpkg.com/three-globe/example/img/earth-topology.png'
+)
+.backgroundImageUrl(
+ 'https://unpkg.com/three-globe/example/img/night-sky.png'
+)
+.showAtmosphere(true)
+.atmosphereColor('#168bff')
+.atmosphereAltitude(0.2);
+
+globe.pointOfView({
+ lat: 25,
+ lng: 0,
+ altitude: 2.5
+});
+
+globe.controls().autoRotate = true;
+
+let map = L.map('map').setView([41.2995, 69.2401], 5);
+
+let streetLayer = L.tileLayer(
+ 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+ {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+ }
+);
+
+let satelliteLayer = L.tileLayer(
+ 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+ {
+  maxZoom: 19,
+  attribution: 'Tiles &copy; Esri'
+ }
+);
+
+streetLayer.addTo(map);
+
+function showGlobe() {
+ document.getElementById('globe').style.display = 'block';
+ document.getElementById('map').style.display = 'none';
+ globe.controls().autoRotate = true;
+}
+
+function showStreets() {
+ document.getElementById('globe').style.display = 'none';
+ document.getElementById('map').style.display = 'block';
+
+ map.removeLayer(satelliteLayer);
+ streetLayer.addTo(map);
+ setTimeout(() => map.invalidateSize(), 100);
+}
+
+function showSatellite() {
+ document.getElementById('globe').style.display = 'none';
+ document.getElementById('map').style.display = 'block';
+
+ map.removeLayer(streetLayer);
+ satelliteLayer.addTo(map);
+ setTimeout(() => map.invalidateSize(), 100);
+}
+
+async function findPlace() {
+ const query = document.getElementById('search').value.trim();
+
+ if (!query) return;
+
+ try {
+  const response = await fetch(
+   'https://nominatim.openstreetmap.org/search?format=json&q=' +
+   encodeURIComponent(query)
+  );
+
+  const data = await response.json();
+
+  if (!data.length) {
+   alert('Place not found!');
+   return;
+  }
+
+  const lat = Number(data[0].lat);
+  const lng = Number(data[0].lon);
+
+  showStreets();
+  map.flyTo([lat, lng], 15);
+
+  L.marker([lat, lng])
+   .addTo(map)
+   .bindPopup(data[0].display_name)
+   .openPopup();
+
+ } catch (error) {
+  alert('Search error. Check your internet connection.');
+ }
+}
+
+function goHome() {
+ showGlobe();
+
+ globe.pointOfView({
+  lat: 25,
+  lng: 0,
+  altitude: 2.5
+ }, 1500);
+}
+
+</script>
+
+</body>
+</html>
